@@ -29,13 +29,17 @@ jobs:
 
       - name: Sync TWRP 11 Sources
         run: |
+          set -o pipefail
           sudo mkdir -p /mnt/twrp
           sudo chown -R $USER:$USER /mnt/twrp
           cd /mnt/twrp
+          echo "=== DISK SPACE BEFORE SYNC ==="
+          df -h
           git config --global user.name "GitHub Actions"
           git config --global user.email "actions@github.com"
           repo init --depth=1 -u https://github.com/minimal-manifest-twrp/platform_manifest_twrp_aosp.git -b twrp-11
-          repo sync -c --no-clone-bundle --no-tags --optimized-fetch --prune --force-sync -j4
+          repo sync -c --no-clone-bundle --no-tags --optimized-fetch --prune --force-sync -j4 2>&1 | tee /tmp/sync.log || { echo "=== SYNC FAILED, LAST 40 LINES ==="; tail -n 40 /tmp/sync.log; exit 1; }
+          echo "=== DISK SPACE AFTER SYNC ==="
           df -h
 
       - name: Clone Device Tree
