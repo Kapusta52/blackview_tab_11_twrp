@@ -13,7 +13,7 @@ jobs:
       - name: Maximize Build Space
         uses: easimon/maximize-build-space@master
         with:
-          root-reserve-mb: 12000
+          root-reserve-mb: 10000
           swap-size-mb: 4096
           remove-dotnet: 'true'
           remove-android: 'true'
@@ -27,23 +27,28 @@ jobs:
 
       - name: Sync TWRP Minimal Manifest
         run: |
-          mkdir -p ~/twrp
-          cd ~/twrp
+          sudo mkdir -p /mnt/twrp
+          sudo chown -R $USER:$USER /mnt/twrp
+          cd /mnt/twrp
           git config --global user.name "builder"
           git config --global user.email "builder@localhost"
           H="github.com"
           P="minimal-manifest-twrp/platform_manifest_twrp_aosp.git"
           repo init --depth=1 -u "https://${H}/${P}" -b twrp-11
-          repo sync -c --force-sync --no-clone-bundle --no-tags --optimized-fetch --prune -j1 || repo sync -c --force-sync --no-clone-bundle --no-tags --optimized-fetch --prune -j1
+          for i in 1 2 3 4 5; do
+            repo sync -c --force-sync --no-clone-bundle --no-tags --optimized-fetch --prune -j2 && break
+            echo "Retry $i after sleep..."
+            sleep 15
+          done
 
       - name: Clone Device Tree
         uses: actions/checkout@v4
         with:
-          path: ~/twrp/device/blackview/Tab11_NEU
+          path: /mnt/twrp/device/blackview/Tab11_NEU
 
       - name: Build bootimage
         run: |
-          cd ~/twrp
+          cd /mnt/twrp
           export ALLOW_MISSING_DEPENDENCIES=true
           source build/envsetup.sh
           lunch omni_Tab11_NEU-eng
@@ -54,4 +59,4 @@ jobs:
         with:
           tag_name: twrp-3.7.1-${{ github.run_number }}
           name: TWRP 3.7.1 for Blackview Tab 11 (NEU)
-          files: ~/twrp/out/target/product/Tab11_NEU/boot.img
+          files: /mnt/twrp/out/target/product/Tab11_NEU/boot.img
