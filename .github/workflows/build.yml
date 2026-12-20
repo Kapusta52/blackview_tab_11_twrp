@@ -1,0 +1,57 @@
+name: Build TWRP 3.7.1
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    name: Build TWRP
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: write
+    steps:
+      - name: Maximize Build Space
+        uses: easimon/maximize-build-space@master
+        with:
+          root-reserve-mb: 1024
+          swap-size-mb: 4096
+          remove-dotnet: 'true'
+          remove-android: 'true'
+          remove-haskell: 'true'
+          remove-codeql: 'true'
+
+      - name: Install Build Packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y git-core gnupg flex bison build-essential zip curl zlib1g-dev libc6-dev-i386 libncurses5-dev x11proto-core-dev libx11-dev lib32z1-dev libgl1-mesa-dev libxml2-utils xsltproc unzip fontconfig python-is-python3 repo
+
+      - name: Sync TWRP Minimal Manifest
+        run: |
+          mkdir -p ~/twrp
+          cd ~/twrp
+          git config --global user.name "builder"
+          git config --global user.email "builder@localhost"
+          H="github.com"
+          P="minimal-manifest-twrp/platform_manifest_twrp_aosp.git"
+          repo init --depth=1 -u "https://${H}/${P}" -b twrp-11
+          repo sync -c --no-clone-bundle --no-tags --optimized-fetch --prune -j4
+
+      - name: Clone Device Tree
+        uses: actions/checkout@v4
+        with:
+          path: ~/twrp/device/blackview/Tab11_NEU
+
+      - name: Build bootimage
+        run: |
+          cd ~/twrp
+          export ALLOW_MISSING_DEPENDENCIES=true
+          source build/envsetup.sh
+          lunch omni_Tab11_NEU-eng
+          mka bootimage
+
+      - name: Upload Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: twrp-3.7.1-${{ github.run_number }}
+          name: TWRP 3.7.1 for Blackview Tab 11 (NEU)
+          files: ~/twrp/out/target/product/Tab11_NEU/boot.img
